@@ -1,0 +1,9 @@
+{
+  "name": "Momo Studio",
+  "short_name": "Momo Studio",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#fff8f0",
+  "theme_color": "#ff8a3d",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
