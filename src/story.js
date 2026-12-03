@@ -47,3 +47,41 @@ export const VIDEO_LENGTHS = [
   { label: '3 sec', frames: 73 },
   { label: '5 sec', frames: 121 },
 ]
+
+// ---------- Story mode ----------
+export const DEFAULT_CHARACTERS = `${MOMO}; ${KIKI}`
+export const DEFAULT_STYLE = STYLE
+
+export function sceneFromParagraph(text, characters, style) {
+  const t = text.trim()
+  return {
+    narration: t,
+    picture: `${characters}, ${t}, ${style}`,
+    motion: `${t} Cartoon characters act this out with clear expressions and gentle movement, smooth animation, ${style}, no camera shake`,
+    start: 'auto',
+  }
+}
+
+// Momo example: 6 new pictures, 4 clips continue from the clip before
+export function momoExampleScenes() {
+  const P = PICTURE_PRESETS
+  const pics = [P[2], 'continue', P[3], 'continue', P[4], P[5], 'continue', P[6], P[7], 'continue']
+  return VIDEO_PRESETS.map((v, i) => ({
+    narration: v.voice,
+    picture: pics[i] === 'continue' ? (pics[i - 1].prompt ?? '') : pics[i].prompt,
+    motion: v.prompt,
+    start: pics[i] === 'continue' ? 'continue' : 'auto',
+  }))
+}
+
+export const STORY_QUALITY = [
+  { label: 'Fast', w: 832, h: 480, steps: 14 },
+  { label: 'HD', w: 1280, h: 704, steps: 20 },
+  { label: 'Shorts 9:16', w: 480, h: 832, steps: 14 },
+]
+
+// Rough minutes per scene on Kaggle T4 (1280x704, 5 s, 20 steps ≈ 33 min measured)
+export function estimateMinutes(q, frames, nScenes, nPictures) {
+  const perScene = 33 * ((q.w * q.h) / (1280 * 704)) * (frames / 121) * (q.steps / 20)
+  return Math.round(perScene * nScenes + nPictures * 1 + 2)
+}

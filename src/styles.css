@@ -95,3 +95,32 @@ nav {
 nav button { flex: 1; max-width: 160px; border: 0; background: transparent; padding: 8px 0 10px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 nav button span { font-size: 22px; }
 nav button.active { color: var(--accent); font-weight: 700; }
+
+/* ---------- Story mode ---------- */
+.inp { width: 100%; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; font: inherit; font-size: 16px; background: #fff; color: var(--ink); }
+.inp:focus { outline: none; border-color: var(--accent); }
+.secondary { width: 100%; margin-top: 10px; border: 1.5px solid var(--accent); color: var(--accent); background: #fff; border-radius: 14px; padding: 11px; font-weight: 700; }
+.link { border: 0; background: transparent; color: var(--accent); font-weight: 700; padding: 10px 0 0; font-size: 14px; }
+.scenes { display: flex; flex-direction: column; gap: 8px; }
+.scene { background: #fff; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; }
+.scene.open { border-color: var(--accent); }
+.scenehead { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; padding: 10px 12px; text-align: left; color: var(--ink); }
+.scenehead .num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #ffeedd; color: var(--accent); font-weight: 800; display: grid; place-items: center; font-size: 13px; }
+.scenehead .nar { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scenehead .tag { flex: none; font-size: 16px; }
+.scenebody { padding: 0 12px 12px; }
+.scenebody .seg button { font-size: 12px; }
+.row { display: flex; gap: 6px; margin-top: 12px; }
+.mini { flex: 1; border: 1.5px solid var(--line); background: #fff; border-radius: 10px; padding: 7px 4px; font-size: 13px; }
+.mini.danger { color: var(--bad); }
+.estimate { margin-top: 16px; background: #fff3e6; border-radius: 14px; padding: 12px; font-size: 14px; line-height: 1.5; }
+.estimate small { color: var(--muted); }
+.errmsg { color: var(--bad); font-weight: 600; font-size: 14px; }
+.storycard { padding: 12px; }
+.storycard video { border-radius: 12px; margin-top: 10px; }
+.storycard .primary { margin-top: 10px; }
+.storycard .cardbtns { padding: 10px 0 0; }
+.storyhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.storystatus { margin: 8px 0; font-size: 14px; font-weight: 600; }
+.storycard .bar { margin-bottom: 4px; }
+nav button { max-width: 130px; }

@@ -3,6 +3,7 @@ import {
   cleanUrl, checkServer, runWorkflow, pictureWorkflow, videoWorkflow, uploadImage,
   fileUrl, downloadFile, DEFAULT_NEGATIVE, VIDEO_NEGATIVE,
 } from './comfy'
+import StoryTab from './StoryTab'
 import { PICTURE_PRESETS, VIDEO_PRESETS, PICTURE_SIZES, VIDEO_SIZES, VIDEO_LENGTHS } from './story'
 
 // ---------- small storage helpers ----------
@@ -10,7 +11,7 @@ const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSO
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } }
 
 export default function App() {
-  const [tab, setTab] = useState(() => (load('momo.server', '') ? 'picture' : 'settings'))
+  const [tab, setTab] = useState(() => (load('momo.server', '') ? 'story' : 'settings'))
   const [server, setServer] = useState(() => load('momo.server', ''))
   const [online, setOnline] = useState(null) // null = unknown
   const [gallery, setGallery] = useState(() => load('momo.gallery', []))
@@ -66,6 +67,7 @@ export default function App() {
       {job && <JobBar job={job} onClose={() => setJob(null)} />}
 
       <main>
+        {tab === 'story' && <StoryTab server={server} online={online} gallery={gallery} />}
         {tab === 'picture' && <PictureTab disabled={!online || busy} onRun={run} />}
         {tab === 'video' && <VideoTab disabled={!online || busy} onRun={run} gallery={gallery} server={server} />}
         {tab === 'gallery' && <GalleryTab gallery={gallery} setGallery={setGallery} server={server} />}
@@ -73,7 +75,7 @@ export default function App() {
       </main>
 
       <nav>
-        {[['picture', '🖼️', 'Picture'], ['video', '🎬', 'Video'], ['gallery', '📁', 'Gallery'], ['settings', '⚙️', 'Settings']].map(([k, i, l]) => (
+        {[['story', '📖', 'Story'], ['picture', '🖼️', 'Picture'], ['video', '🎬', 'Clip'], ['gallery', '📁', 'Gallery'], ['settings', '⚙️', 'Settings']].map(([k, i, l]) => (
           <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
             <span>{i}</span>{l}
           </button>

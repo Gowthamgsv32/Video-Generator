@@ -184,3 +184,130 @@ export async function downloadFile(url, name) {
     window.open(url, '_blank')
   }
 }
+
+// ---------- Story mode ----------
+// One workflow for the whole story. Each scene gets a start picture
+// ('auto' = SDXL picture made inside the workflow, 'gallery' = uploaded picture,
+// 'continue' = last frame of the previous scene), then a Wan 2.2 clip.
+// Clips are saved as story/<id>/scene_XX_of_NN_00001_.mp4 and the Kaggle
+// notebook joins them into story/<id>/full_story.mp4.
+
+export function storySceneFile(storyId, i, n) {
+  const pad = (x) => String(x).padStart(2, '0')
+  return { filename: `scene_${pad(i + 1)}_of_${pad(n)}_00001_.mp4`, subfolder: `story/${storyId}`, type: 'output' }
+}
+export function storyPictureFile(storyId, i) {
+  return { filename: `picture_${String(i + 1).padStart(2, '0')}_00001_.png`, subfolder: `story/${storyId}`, type: 'output' }
+}
+export function storyFullFile(storyId) {
+  return { filename: 'full_story.mp4', subfolder: `story/${storyId}`, type: 'output' }
+}
+
+export function storyWorkflow({ storyId, scenes, width, height, frames, steps, seed, negative, picNegative }) {
+  const wf = {}
+  let n = 0
+  const add = (class_type, inputs) => { const id = String(++n); wf[id] = { class_type, inputs }; return id }
+  const pad = (x) => String(x).padStart(2, '0')
+  const base = seed ?? randomSeed()
+  const portrait = height > width
+  const pic = portrait ? { w: 768, h: 1344 } : { w: 1344, h: 768 }
+
+  const needsSdxl = scenes.some((s, i) => s.start === 'auto' || (i === 0 && s.start === 'continue'))
+  let ckpt, picNeg
+  if (needsSdxl) {
+    ckpt = add('CheckpointLoaderSimple', { ckpt_name: MODELS.sdxl })
+    picNeg = add('CLIPTextEncode', { text: picNegative || DEFAULT_NEGATIVE, clip: [ckpt, 1] })
+  }
+  const unet = add('UNETLoader', { unet_name: MODELS.wanUnet, weight_dtype: 'default' })
+  const clip = add('CLIPLoader', { clip_name: MODELS.wanClip, type: 'wan', device: 'default' })
+  const vae = add('VAELoader', { vae_name: MODELS.wanVae })
+  const model = add('ModelSamplingSD3', { shift: 8, model: [unet, 0] })
+  const neg = add('CLIPTextEncode', { text: negative || VIDEO_NEGATIVE, clip: [clip, 0] })
+
+  let prevFrames = null
+  scenes.forEach((s, i) => {
+    let start = s.start
+    if (start === 'continue' && !prevFrames) start = 'auto'
+    if (start === 'gallery' && !s.imageName) start = 'auto'
+
+    let img
+    if (start === 'auto') {
+      const pos = add('CLIPTextEncode', { text: s.picture, clip: [ckpt, 1] })
+      const lat = add('EmptyLatentImage', { width: pic.w, height: pic.h, batch_size: 1 })
+      const ks = add('KSampler', {
+        seed: base + i, steps: 28, cfg: 7, sampler_name: 'dpmpp_2m', scheduler: 'karras', denoise: 1,
+        model: [ckpt, 0], positive: [pos, 0], negative: [picNeg, 0], latent_image: [lat, 0],
+      })
+      img = add('VAEDecode', { samples: [ks, 0], vae: [ckpt, 2] })
+      add('SaveImage', { images: [img, 0], filename_prefix: `story/${storyId}/picture_${pad(i + 1)}` })
+    } else if (start === 'gallery') {
+      img = add('LoadImage', { image: s.imageName })
+    } else {
+      img = add('ImageFromBatch', { image: [prevFrames, 0], batch_index: frames - 1, length: 1 })
+    }
+
+    const scaled = add('ImageScale', { image: [img, 0], upscale_method: 'lanczos', width, height, crop: 'center' })
+    const pos = add('CLIPTextEncode', { text: s.motion, clip: [clip, 0] })
+    const vlat = add('Wan22ImageToVideoLatent', {
+      vae: [vae, 0], width, height, length: frames, batch_size: 1, start_image: [scaled, 0],
+    })
+    const ks = add('KSampler', {
+      seed: base + 1000 + i, steps, cfg: 5, sampler_name: 'uni_pc', scheduler: 'simple', denoise: 1,
+      model: [model, 0], positive: [pos, 0], negative: [neg, 0], latent_image: [vlat, 0],
+    })
+    const dec = add('VAEDecode', { samples: [ks, 0], vae: [vae, 0] })
+    const vid = add('CreateVideo', { images: [dec, 0], fps: 24 })
+    add('SaveVideo', {
+      video: [vid, 0], filename_prefix: `story/${storyId}/scene_${pad(i + 1)}_of_${pad(scenes.length)}`,
+      format: 'auto', codec: 'auto',
+    })
+    prevFrames = dec
+  })
+  return wf
+}
+
+// Queue a workflow and return its id right away (it then runs on Kaggle by itself)
+export async function queueWorkflow(base, workflow) {
+  const r = await fetch(`${base}/prompt`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: workflow, client_id: clientId }),
+  })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) {
+    const nodeErr = j.node_errors && Object.values(j.node_errors)[0]?.errors?.[0]
+    throw new Error(nodeErr ? `${nodeErr.message}: ${nodeErr.details}` : j.error?.message || `Error ${r.status}`)
+  }
+  return j.prompt_id
+}
+
+export async function fileExists(base, f) {
+  try {
+    const r = await fetch(fileUrl(base, f), { method: 'HEAD', cache: 'no-store' })
+    return r.ok
+  } catch { return false }
+}
+
+// 'running' | 'waiting' (with ahead count) | 'done' | 'error' | 'unknown'
+export async function jobStatus(base, promptId) {
+  const q = await fetch(`${base}/queue`, { cache: 'no-store' }).then((r) => r.json())
+  if (q.queue_running?.some((x) => x[1] === promptId)) return { state: 'running' }
+  const pend = (q.queue_pending || []).map((x) => ({ n: x[0], id: x[1] })).sort((a, b) => a.n - b.n)
+  const idx = pend.findIndex((x) => x.id === promptId)
+  if (idx >= 0) return { state: 'waiting', ahead: idx + (q.queue_running?.length || 0) }
+  const h = await fetch(`${base}/history/${promptId}`, { cache: 'no-store' }).then((r) => r.json())
+  const item = h?.[promptId]
+  if (!item) return { state: 'unknown' }
+  if (item.status?.status_str === 'error') {
+    const msg = item.status.messages?.find((m) => m[0] === 'execution_error')?.[1]
+    return { state: 'error', error: msg ? `${msg.node_type}: ${msg.exception_message}` : 'Generation failed' }
+  }
+  return { state: 'done' }
+}
+
+export async function cancelJob(base, promptId, running) {
+  if (running) await fetch(`${base}/interrupt`, { method: 'POST' })
+  await fetch(`${base}/queue`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ delete: [promptId] }),
+  })
+}

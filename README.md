@@ -2,6 +2,7 @@
 
 A phone-friendly app for making kids' cartoon pictures and videos with your own ComfyUI running free on Kaggle.
 
+- 📖 **Story mode**: paste a whole story, every paragraph becomes a scene, all scenes run on Kaggle in the background and are joined into one video
 - 🖼️ **Pictures** with SDXL
 - 🎬 **Video clips** with Wan 2.2 (from a picture or from text)
 - 📁 **Gallery** to watch and save to your phone
